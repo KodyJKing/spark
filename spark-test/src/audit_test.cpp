@@ -377,6 +377,44 @@ TEST_CASE("Span bounds problems retain offending extents and honor limits", "[sp
     REQUIRE(findProblems(spans, begin, end, {}, 0).empty());
 }
 
+TEST_CASE("Alignment gaps are relative to the tag data start", "[spans]") {
+    alignas(4) char bytes[16]{};
+    auto* begin = bytes + 1;
+    auto* end = begin + 12;
+    auto* gapEnd = begin + 8;
+    const auto gapSize = GENERATE(1, 2, 3, 4);
+    bool ignoreAlignmentGaps = true;
+    bool aligned = true;
+
+    SECTION("Interior gap ends at a tag-relative aligned offset") {}
+    SECTION("Interior gap ends at an absolutely aligned address") {
+        gapEnd = bytes + 8;
+        aligned = false;
+    }
+    SECTION("Trailing gap ends at a tag-relative aligned offset") {
+        end = gapEnd;
+    }
+    SECTION("Alignment gap suppression is disabled") {
+        ignoreAlignmentGaps = false;
+    }
+
+    std::vector<SpanInfo> spans{
+        {{begin, gapEnd - gapSize, nullptr, Type::Structure}},
+    };
+    if (gapEnd < end)
+        spans.push_back({{gapEnd, end, nullptr, Type::Structure}});
+    std::vector<Problem> problems;
+    findGapProblems(spans, begin, end, problems, {ignoreAlignmentGaps});
+    if (ignoreAlignmentGaps && aligned && gapSize <= 3) {
+        REQUIRE(problems.empty());
+    } else {
+        REQUIRE(problems.size() == 1);
+        REQUIRE(problems[0].kind == ProblemKind::Gap);
+        REQUIRE(problems[0].start == gapEnd - gapSize);
+        REQUIRE(problems[0].end == gapEnd);
+    }
+}
+
 TEST_CASE("Dissector analysis and audit report spans outside a tag without reading them", "[audit][spans]") {
     auto map = std::make_shared<TestMap>();
     auto at = map->addTag(GroupId_Weapon, "bounded", 64);

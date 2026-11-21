@@ -78,7 +78,7 @@ namespace Engine::Map::Analysis {
 
     struct ProblemOptions {
         // Padding of up to 3 bytes is commonly inserted to restore 4-byte alignment,
-        // so gaps that short and ending on an aligned address are usually benign.
+        // relative to the tag data start, so gaps that short ending at an aligned offset are usually benign.
         bool ignoreAlignmentGaps = true;
     };
 
@@ -96,7 +96,7 @@ namespace Engine::Map::Analysis {
         char* cursor = rangeStart;
         auto reportGap = [&](char* start, char* end) {
             if (options.ignoreAlignmentGaps && end - start <= 3 &&
-                reinterpret_cast<uintptr_t>(end) % 4 == 0) return;
+                (end - rangeStart) % 4 == 0) return;
             out.push_back({ProblemKind::Gap, start, end});
         };
         for (const auto& info : spans) {
