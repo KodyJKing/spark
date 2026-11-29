@@ -13,14 +13,24 @@
 #include <mutex>
 #include <set>
 #include <stdexcept>
+#include <vector>
 
 namespace Spark::TagInjection {
     namespace {
         using CreateFile = HANDLE(*)(LPCSTR, uint32_t);
         using LoadLibrary = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
         using ReleaseLibrary = BOOL(WINAPI*)(HMODULE);
-        constexpr uintptr_t haloCreateFileOffset = 0xCCFB0;
-        CreateFile originalCreateFile = nullptr;
+        struct FileHook {
+            const char* name;
+            uintptr_t offset;
+            std::vector<uint8_t> prefix;
+            CreateFile original;
+        };
+        // haloCreateFile and haloCreateFileW share a signature; W additionally creates missing directories.
+        std::array<FileHook, 2> fileHooks{{
+            {"haloCreateFile", 0xCCFB0, {0x48, 0x83, 0xEC, 0x48, 0x8B, 0xC2}, nullptr},
+            {"haloCreateFileW", 0xCCA20, {0x40, 0x55, 0x57, 0x41, 0x54, 0x41, 0x56, 0x41, 0x57}, nullptr},
+        }};
         LoadLibrary originalLoadLibrary = nullptr;
         ReleaseLibrary originalFreeLibrary = nullptr;
         HMODULE hookedModule = nullptr;
@@ -35,7 +45,7 @@ namespace Spark::TagInjection {
         std::atomic<bool> installed = false;
 
         void report(const std::string& error) {
-            std::cerr << "[TagInjection] " << error << '\n';
+            std::cout << "[TagInjection] " << error << '\n';
             {
                 std::lock_guard lock(notificationMutex);
                 if (!notifications.insert(error).second) return;
@@ -50,8 +60,12 @@ namespace Spark::TagInjection {
                 throw std::runtime_error(std::string(operation) + ": " + MH_StatusToString(status));
         }
 
+        template <size_t Index>
         HANDLE detourCreateFile(LPCSTR filePath, uint32_t flags) {
             UnloadLock unload;
+
+            std::cout << "[TagInjection] Attempting to open file: " << (filePath ? filePath : "<null>") << '\n';
+            
             struct ActiveCall {
                 ActiveCall() { ++activeCreates; }
                 ~ActiveCall() {
@@ -62,17 +76,17 @@ namespace Spark::TagInjection {
             } active;
             // Keep the trampoline alive until this call finishes; FreeLibrary waits in detach().
             std::unique_lock lock(stateMutex);
-            const auto original = originalCreateFile;
+            const auto original = fileHooks[Index].original;
             const auto service = injection;
             try {
                 if (filePath && service) {
                     if (auto prepared = service->prepare(filePath, flags)) {
                         for (const auto& warning : prepared->warnings)
-                            std::clog << "[TagInjection] " << warning << '\n';
+                            std::cout << "[TagInjection] " << warning << '\n';
                         const auto path = prepared->path.string();
                         auto handle = original(path.c_str(), flags);
                         if (handle) {
-                            std::clog << "[TagInjection] " << filePath << " -> " << path << '\n';
+                            std::cout << "[TagInjection] " << filePath << " -> " << path << '\n';
                             return handle;
                         }
                         throw std::runtime_error("Cannot open injected cache " + path +
@@ -85,24 +99,34 @@ namespace Spark::TagInjection {
             return original(filePath, flags);
         }
 
+        template <size_t Index>
+        void attachHook(HMODULE module, std::vector<void*>& created) {
+            auto& hook = fileHooks[Index];
+            auto target = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(module) + hook.offset);
+            if (std::memcmp(target, hook.prefix.data(), hook.prefix.size()) != 0)
+                throw std::runtime_error(std::string(hook.name) + " signature mismatch; this halo1 build is unsupported");
+            check(MH_CreateHook(target, reinterpret_cast<void*>(&detourCreateFile<Index>),
+                reinterpret_cast<void**>(&hook.original)), (std::string("Create ") + hook.name + " hook").c_str());
+            created.push_back(target);
+            check(MH_EnableHook(target), (std::string("Enable ") + hook.name + " hook").c_str());
+        }
+
         // Called after LoadLibraryExW returns, never while executing a DLL notification.
         void attach(HMODULE module) {
             std::lock_guard lock(stateMutex);
             if (!installed || !module || hookedModule == module) return;
             if (hookedModule) throw std::runtime_error("Previous halo1 file hook was not detached");
-            auto target = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(module) + haloCreateFileOffset);
-            constexpr std::array<uint8_t, 6> prefix{0x48, 0x83, 0xEC, 0x48, 0x8B, 0xC2};
-            if (std::memcmp(target, prefix.data(), prefix.size()) != 0)
-                throw std::runtime_error("haloCreateFile signature mismatch; this halo1 build is unsupported");
-            check(MH_CreateHook(target, reinterpret_cast<void*>(&detourCreateFile),
-                reinterpret_cast<void**>(&originalCreateFile)), "Create haloCreateFile hook");
-            const auto enabled = MH_EnableHook(target);
-            if (enabled != MH_OK) {
-                const auto removed = MH_RemoveHook(target);
-                if (removed != MH_OK)
-                    std::cerr << "[TagInjection] Remove failed hook: " << MH_StatusToString(removed) << '\n';
-                originalCreateFile = nullptr;
-                check(enabled, "Enable haloCreateFile hook");
+            std::vector<void*> created;
+            try {
+                attachHook<0>(module, created);
+                attachHook<1>(module, created);
+            } catch (...) {
+                for (auto target : created) {
+                    MH_DisableHook(target);
+                    MH_RemoveHook(target);
+                }
+                for (auto& hook : fileHooks) hook.original = nullptr;
+                throw;
             }
             hookedModule = module;
         }
@@ -110,12 +134,17 @@ namespace Spark::TagInjection {
         void detach() {
             std::unique_lock lock(stateMutex);
             if (!hookedModule) return;
-            auto target = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(hookedModule) + haloCreateFileOffset);
-            check(MH_DisableHook(target), "Disable haloCreateFile hook");
+            std::vector<void*> targets;
+            for (auto& hook : fileHooks) {
+                auto target = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(hookedModule) + hook.offset);
+                check(MH_DisableHook(target), (std::string("Disable ") + hook.name + " hook").c_str());
+                targets.push_back(target);
+            }
             createsFinished.wait(lock, [] { return activeCreates.load() == 0; });
-            check(MH_RemoveHook(target), "Remove haloCreateFile hook");
+            for (size_t i = 0; i < targets.size(); ++i)
+                check(MH_RemoveHook(targets[i]), (std::string("Remove ") + fileHooks[i].name + " hook").c_str());
             hookedModule = nullptr;
-            originalCreateFile = nullptr;
+            for (auto& hook : fileHooks) hook.original = nullptr;
         }
 
         HMODULE WINAPI detourLoadLibrary(LPCWSTR path, HANDLE file, DWORD flags) {

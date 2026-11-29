@@ -24,6 +24,20 @@ namespace Engine::Map::Spark {
             return _wcsicmp(a.c_str(), b.c_str()) == 0;
         }
 
+        // Matches <anything>\workshop\content\<appId>\<itemId>\maps (the directory holding a Steam workshop map).
+        bool isWorkshopMapsDirectory(const std::filesystem::path& directory) {
+            std::vector<std::filesystem::path> parts(directory.begin(), directory.end());
+            while (!parts.empty() && parts.back().empty()) parts.pop_back();
+            if (parts.size() < 5) return false;
+            const auto n = parts.size();
+            return lower(parts[n - 1].string()) == "maps" && !parts[n - 2].empty() && !parts[n - 3].empty() &&
+                lower(parts[n - 4].string()) == "content" && lower(parts[n - 5].string()) == "workshop";
+        }
+
+        bool isInjectionHostDirectory(const std::filesystem::path& directory, const std::filesystem::path& mapsDirectory) {
+            return samePath(directory, mapsDirectory) || isWorkshopMapsDirectory(directory);
+        }
+
         std::string hash(std::span<const uint8_t> bytes) {
             if (bytes.size() > (std::numeric_limits<ULONG>::max)())
                 throw std::runtime_error("Injection hash input exceeds 32-bit size");
@@ -129,7 +143,7 @@ namespace Engine::Map::Spark {
             return {};
         Beep(750, 300);
         auto absolute = std::filesystem::absolute(host).lexically_normal();
-        if (!samePath(absolute.parent_path(), mapsDirectory_.lexically_normal())) return {};
+        if (!isInjectionHostDirectory(absolute.parent_path(), mapsDirectory_.lexically_normal())) return {};
         std::lock_guard lock(mutex_);
         if (!std::filesystem::exists(tagsDirectory_)) return {};
         std::vector<std::filesystem::path> manifests;
@@ -146,7 +160,8 @@ namespace Engine::Map::Spark {
             if (!package.tags.empty()) packages.push_back(std::move(package));
         }
         if (packages.empty()) return {};
-        if (!samePath(std::filesystem::canonical(absolute).parent_path(), std::filesystem::canonical(mapsDirectory_)))
+        if (!isInjectionHostDirectory(std::filesystem::canonical(absolute).parent_path(),
+                std::filesystem::canonical(mapsDirectory_)))
             throw std::runtime_error("Injection host resolves outside the maps directory");
         auto source = readInjectionMap(absolute);
         validateLevel(source);
