@@ -66,7 +66,8 @@ namespace Engine {
     Tag* findTag( const char* path, uint32_t fourCC) {
         if ( !validTagPath( path ) ) return nullptr;
         Tag* tagArray = *(Tag**) ( dllBase() + TAG_ARRAY_OFFSET );
-        for ( uint32_t i = 0; i < 0x10000; i++ ) {
+        uint32_t tagArraySize = getTagArraySize();
+        for ( uint32_t i = 0; i < tagArraySize; i++ ) {
             auto tag = &tagArray[i];
             // if ( !tagExists( tag ) ) break;
             if ( strcmp( tag->getResourcePath(), path ) == 0 && tag->groupID == fourCC ) {
