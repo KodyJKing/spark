@@ -24,6 +24,9 @@ function sparkLib()
         "VERSION_US",
         "NO_SEGMENTED_MEMORY",
     }
+
+    -- Future me, please fix your dll import/export macros.
+    linkoptions { "/IGNORE:4217" }
 end
 
 project "spark-lib"
