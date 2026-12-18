@@ -16,5 +16,13 @@ namespace Engine {
         auto function = reinterpret_cast<Function>(halo1 + 0xB3C03C);
         function(parentHandle, childHandle);
     }
+    
+    void objectCreateAnew(uint32_t entityHandle) {
+        auto halo1 = Engine::dllBase();
+        using Function = void(__fastcall*)(uint32_t);
+        auto function = reinterpret_cast<Function>(halo1 + 0xC5798C);
+        function(entityHandle);
+    }
 
 }
+ 
