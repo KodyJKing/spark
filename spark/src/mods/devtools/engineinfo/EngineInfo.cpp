@@ -7,6 +7,7 @@
 #include "engine/halo1.hpp"
 #include "engine/rendering/index.hpp"
 #include "engine/map/map_file.hpp"
+#include "engine/save_file.hpp"
 
 #include "utils/ImGuiUtils.hpp"
 #include "imgui.h"
@@ -70,6 +71,11 @@ namespace {
         };
 
         renderMapData(&map, "Runtime Map");
+    });
+
+    REGISTER_WIDGET(Saves, []() {
+        const char* savesDir = Engine::getSavesDirectory();
+        ImGuiUtils::renderCopyableTextf("Saves Directory: ", "%s", savesDir);
     });
 }
 

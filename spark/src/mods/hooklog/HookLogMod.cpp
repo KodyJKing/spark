@@ -4,6 +4,7 @@
 #include "spark/hook/Hooks.hpp"
 #include "spark/RenderBuses.hpp"
 #include "engine/halo1.hpp"
+#include "engine/save_file.hpp"
 #include <iostream>
 #include <sstream>
 #include <stdint.h>
@@ -149,6 +150,26 @@ void HookLogMod::init() {
                       << "  sourceEntityHandle=" << (void*)(uintptr_t)sourceEntityHandle << "\n"
                       << "  scale=" << scale << "\n";
         next(soundTagHandle, sourceEntityHandle, scale);
+    }, nullptr);
+
+    Spark::LoadGame::addHandler(modId_, +[](void*, auto next, char param_1) -> uint64_t {
+        auto result = next(param_1);
+        if (Mod::HookLog::toggles.LoadGame && Mod::HookLog::shouldLog(Mod::HookLog::lastLogTimes.LoadGame)) {
+            auto saveGameID = Engine::getSaveGameID();
+            std::cout << "[HookLog] LoadGame\n"
+                      << "  param_1=" << param_1 << "\n"
+                      << "  saveGameID=" << saveGameID << "\n";
+        }
+        return result;
+    }, nullptr);
+
+    Spark::SaveGame::addHandler(modId_, +[](void*, auto next) {
+        if (Mod::HookLog::toggles.SaveGame && Mod::HookLog::shouldLog(Mod::HookLog::lastLogTimes.SaveGame)) {
+            auto saveGameID = Engine::getSaveGameID();
+            std::cout << "[HookLog] SaveGame\n"
+                      << "  saveGameID=" << saveGameID << "\n";
+        }
+        return next();
     }, nullptr);
 }
 

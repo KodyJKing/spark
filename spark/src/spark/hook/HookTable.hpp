@@ -28,6 +28,8 @@ HOOK( ApplyInverseKinematics, void, 0xB3874CU, uint32_t /*entityHandle*/, char* 
 HOOK( TextureCacheStartLoadingBitmap, uint64_t, 0xB52104U, Engine::Map::BitmapData* /*bitmapData*/ )
 HOOK( CacheReadFile, short, 0xB7EC40U, uint64_t /*param_1*/, long /*dataOffset*/, uint32_t /*dataSize*/, void* /*buffer*/, bool** /*finishedOut*/, uint32_t /*bytesRead*/, int /*cacheFileId*/ )
 HOOK( DrawModelPart, void, 0xBF5D18U, Engine::IndexBufferSlice* /*indices*/, uint64_t /*param_2*/, int /*remainingPrimitivesToDraw*/, Engine::VertexBufferSlice* /*vertices*/ )
+HOOK( LoadGame, uint64_t, 0xB8AD0U, char /*param_1, typically "hcexGameStateRevert"*/ )
+HOOK( SaveGame, void, 0xACD87CU )
 
 // Unused:
 // HOOK( UpdateCollision, uint16_t, 0xB93720U, int /*isPlayer*/, uint64_t /*param_2*/, float* /*param_3*/, float* /*param_4*/, float /*param_5*/, float /*param_6*/, uint32_t /*entityHandle*/, float* /*param_8*/, uint64_t* /*param_9*/, uint16_t, uint64_t* )

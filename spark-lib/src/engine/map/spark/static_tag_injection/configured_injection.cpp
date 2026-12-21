@@ -1,7 +1,7 @@
+#include "utils/Hash.hpp"
 #include "configured_injection.hpp"
 #include "injection_files.hpp"
 #include <Windows.h>
-#include <bcrypt.h>
 #include <json.hpp>
 #include <algorithm>
 #include <array>
@@ -36,24 +36,6 @@ namespace Engine::Map::Spark {
 
         bool isInjectionHostDirectory(const std::filesystem::path& directory, const std::filesystem::path& mapsDirectory) {
             return samePath(directory, mapsDirectory) || isWorkshopMapsDirectory(directory);
-        }
-
-        std::string hash(std::span<const uint8_t> bytes) {
-            if (bytes.size() > (std::numeric_limits<ULONG>::max)())
-                throw std::runtime_error("Injection hash input exceeds 32-bit size");
-            std::array<uint8_t, 32> digest{};
-            auto status = BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
-                const_cast<PUCHAR>(bytes.data()), static_cast<ULONG>(bytes.size()),
-                digest.data(), static_cast<ULONG>(digest.size()));
-            if (status < 0)
-                throw std::runtime_error("Cannot hash injection input: NTSTATUS " + std::to_string(status));
-            constexpr char hex[] = "0123456789abcdef";
-            std::string result;
-            for (auto b : digest) {
-                result += hex[b >> 4];
-                result += hex[b & 15];
-            }
-            return result;
         }
 
         std::string text(const std::vector<uint8_t>& bytes) {
@@ -156,7 +138,7 @@ namespace Engine::Map::Spark {
         for (const auto& manifest : manifests) {
             auto bytes = readInjectionMap(manifest);
             auto package = parseInjectionPackage(text(bytes), manifest, absolute.stem().string());
-            key += hash(bytes);
+            key += Hash::hash(bytes);
             if (!package.tags.empty()) packages.push_back(std::move(package));
         }
         if (packages.empty()) return {};
@@ -166,8 +148,8 @@ namespace Engine::Map::Spark {
         auto source = readInjectionMap(absolute);
         validateLevel(source);
         const auto schemaBytes = readInjectionMap(schemaPath_);
-        key += hash(source);
-        key += hash(schemaBytes);
+        key += Hash::hash(source);
+        key += Hash::hash(schemaBytes);
         std::vector<std::vector<uint8_t>> guests;
         for (const auto& package : packages) {
             auto resolved = std::filesystem::canonical(package.cache);
@@ -176,13 +158,13 @@ namespace Engine::Map::Spark {
             if (relative.empty() || *relative.begin() == "..")
                 throw std::runtime_error("Guest cache resolves outside the tags directory");
             guests.push_back(readInjectionMap(resolved));
-            key += hash(guests.back());
+            key += Hash::hash(guests.back());
         }
         const auto keyBytes = std::span(reinterpret_cast<const uint8_t*>(key.data()), key.size());
-        const auto inputHash = hash(keyBytes);
+        const auto inputHash = Hash::hash(keyBytes);
         if (auto existing = cached_.find(inputHash); existing != cached_.end()) {
             if (std::filesystem::exists(existing->second.path) &&
-                hash(readInjectionMap(existing->second.path)) == existing->second.outputHash)
+                Hash::hash(readInjectionMap(existing->second.path)) == existing->second.outputHash)
                 return existing->second;
             cached_.erase(existing);
         }
@@ -194,13 +176,13 @@ namespace Engine::Map::Spark {
             for (const auto& tag : packages[i].tags) selected.push_back({tag.groupId, tag.path.c_str()});
             output = injectTags(output, guests[i], selected, schema, &prepared.warnings);
         }
-        prepared.outputHash = hash(output);
+        prepared.outputHash = Hash::hash(output);
         const auto directory = mapsDirectory_ / "spark_cache";
         std::filesystem::create_directories(directory);
         if (!samePath(std::filesystem::canonical(directory).parent_path(), std::filesystem::canonical(mapsDirectory_)))
             throw std::runtime_error("spark_cache resolves outside the maps directory");
         prepared.path = directory / (absolute.stem().string() + "-" + inputHash + "-" + prepared.outputHash + ".map");
-        if (!std::filesystem::exists(prepared.path) || hash(readInjectionMap(prepared.path)) != prepared.outputHash)
+        if (!std::filesystem::exists(prepared.path) || Hash::hash(readInjectionMap(prepared.path)) != prepared.outputHash)
             saveInjectedMap(prepared.path, output, absolute, packages.front().cache);
         cached_.emplace(inputHash, prepared);
         return prepared;
