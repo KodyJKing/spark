@@ -5,6 +5,7 @@
 #include "tag_data_types.hpp"
 #include "memory/Memory.hpp"
 #include "schema/schema.hpp"
+#include "spark/SparkAPI.h"
 
 #define DEBUG_MAP_FILE
 
@@ -95,5 +96,8 @@ namespace Engine::Map {
 
     private:
     };
+
+    // Find tag in a RuntimeMapFile instance.
+    SPARK_API Tag* findTag(const char* groupId, const char* path);
 
 }

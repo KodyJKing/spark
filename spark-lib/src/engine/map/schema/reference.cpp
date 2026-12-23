@@ -6,7 +6,9 @@
 #include "utils/Strings.hpp"
 #include "memory/Memory.hpp"
 
-// #define DEBUG_REFERENCE
+#include "engine/map/schema/schema_file.hpp"
+
+#define DEBUG_REFERENCE
 
 #ifdef DEBUG_REFERENCE
 #include <iostream>
@@ -425,4 +427,59 @@ namespace Engine::Map {
         return node->type.type == type;
     }
 
+    StructureRef getTagStructure(Context* context, Tag *tag) {
+        if (!context) {
+            LOG("Context is null");
+            return StructureRef{nullptr};
+        }
+        if (!tag) {
+            LOG("Tag is null");
+            return StructureRef{nullptr};
+        }
+        
+        void* data = context->mapFile->getTagData(tag);
+        if (!data) {
+            LOG("Tag data is null");
+            return StructureRef{nullptr};
+        }
+
+        StructureNode* node = context->schema->structureForGroupId(tag->groupID);
+
+        return {context, node, data};
+    }
+
+    StructureRef getTagStructure(Context* context, uint32_t groupId, const char* path) {
+        if (!context) {
+            LOG("Context is null");
+            return StructureRef{nullptr};
+        }
+        
+        Tag* tag = context->mapFile->findTag(groupId, path);
+        if (!tag) {
+            LOG("Tag not found.");
+            return StructureRef{nullptr};
+        }
+
+        return getTagStructure(context, tag);
+    }
+
+    Context* getDefaultContext() {
+        static RuntimeMapFile map;
+        static Schema* schema = getMainSchema();
+        static Context context = {&map, schema};
+        return &context;
+    }
+
+    StructureRef getTagStructure(Tag *tag) {
+        return getTagStructure(getDefaultContext(), tag);
+    }
+
+    StructureRef getTagStructure(uint32_t groupId, const char* path) {
+        return getTagStructure(getDefaultContext(), groupId, path);
+    }
+
+    StructureRef getTagStructure(const char *groupId, const char *path) {
+        uint32_t groupIdInt = FOUR_CC_STR(groupId);
+        return getTagStructure(groupIdInt, path);
+    }
 }

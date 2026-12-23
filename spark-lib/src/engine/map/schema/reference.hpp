@@ -2,6 +2,7 @@
 
 #include "engine/map/map_file.hpp"
 #include "schema.hpp"
+#include "spark/SparkAPI.h"
 
 #include <vector>
 #include <string>
@@ -20,15 +21,15 @@ namespace Engine::Map {
         StructureNode* node;
         void* address;
 
-        FieldRef getFieldRef(const char* name);
-        std::vector<FieldRef> getFieldRefs();
+        SPARK_API FieldRef getFieldRef(const char* name);
+        SPARK_API std::vector<FieldRef> getFieldRefs(); // Potential ABI issue!
 
-        bool valid() const;
+        SPARK_API bool valid() const;
 
-        bool allocated() const;
+        SPARK_API bool allocated() const;
 
-        void createFieldAt(void* address, Type type = Type::U32);
-        void insertField(Id id);
+        SPARK_API void createFieldAt(void* address, Type type = Type::U32);
+        SPARK_API void insertField(Id id);
     };
 
     struct FieldRef {
@@ -37,30 +38,36 @@ namespace Engine::Map {
         void* address;
         StructureRef parent;
 
-        bool valid() const;
-        void deleteField();
+        SPARK_API bool valid() const;
+        SPARK_API void deleteField();
 
-        std::string readAsString();
-        void writeFromString(const std::string& value);
-        size_t size();
+        SPARK_API std::string readAsString();
+        SPARK_API void writeFromString(const std::string& value); // Potential ABI issue!
+        SPARK_API size_t size();
         
-        bool createStructure(size_t size = 0x100);
-        StructureNode* getReferencedType();
+        SPARK_API bool createStructure(size_t size = 0x100);
+        SPARK_API StructureNode* getReferencedType();
 
-        void* derefDataPointer();
+        SPARK_API void* derefDataPointer();
 
-        BlockPointer* getBlockPointer();
-        StructureRef getBlockElement(size_t index);
+        SPARK_API BlockPointer* getBlockPointer();
+        SPARK_API StructureRef getBlockElement(size_t index);
 
-        size_t getBlockElementCount();
+        SPARK_API size_t getBlockElementCount();
 
-        StructureRef getStructure();
+        SPARK_API StructureRef getStructure();
 
         // TagReference accessors
-        uint32_t getTagGroupId();
-        const char* getTagPath();
+        SPARK_API uint32_t getTagGroupId();
+        SPARK_API const char* getTagPath();
 
-        bool is(Type type);
+        SPARK_API bool is(Type type);
     };
+
+    SPARK_API StructureRef getTagStructure(Context* context, Tag* tag);
+    SPARK_API StructureRef getTagStructure(Context* context, uint32_t groupId, const char* path);
+    SPARK_API StructureRef getTagStructure(Tag* tag);
+    SPARK_API StructureRef getTagStructure(uint32_t groupId, const char* path);
+    SPARK_API StructureRef getTagStructure(const char* groupId, const char* path);
 
 }

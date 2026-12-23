@@ -1,6 +1,7 @@
 #include "map_file.hpp"
 #include "engine/tags/tag_group_id.hpp"
 #include "structure_bsp.hpp"
+#include "utils/FourCC.hpp"
 
 namespace Engine::Map {
 
@@ -78,6 +79,12 @@ namespace Engine::Map {
                 return tag;
         }
         return nullptr;
+    }
+
+    Tag* findTag(const char* groupId, const char* path) {
+        RuntimeMapFile map;
+        uint32_t groupIdInt = FOUR_CC_STR(groupId);
+        return map.findTag(groupIdInt, path);
     }
 
 }
