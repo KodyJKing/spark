@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -29,6 +30,7 @@ namespace Engine::Map {
     };
 
     using BlockPointer = BlockPointerTyped<void>;
+    static_assert(offsetof(BlockPointer, data) == 4 && sizeof(BlockPointer) == 12);
 
     template<typename T = void>
     struct DataPointerTyped {
@@ -39,6 +41,7 @@ namespace Engine::Map {
         uint32_t definition;
     };
     static_assert(sizeof(DataPointerTyped<void>) == 0x14);
+    static_assert(offsetof(DataPointerTyped<void>, data) == 12);
 
     using DataPointer = DataPointerTyped<void>;
     
@@ -48,6 +51,7 @@ namespace Engine::Map {
         uint32_t bullshit;
         uint32_t tagHandle;
     };
+    static_assert(offsetof(TagReference, path) == 4 && offsetof(TagReference, tagHandle) == 12);
 
     struct Tag {
         public:

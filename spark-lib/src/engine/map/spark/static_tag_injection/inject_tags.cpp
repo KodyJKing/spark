@@ -306,13 +306,13 @@ namespace Engine::Map::Spark {
                         walk(fromGuest, at, structure(field.type.ref, field.name), space, depth + 1);
                         break;
                     case Type::BlockPointer: {
-                        auto count = read<uint32_t>(source.bytes, at);
+                        auto blockPointer = read<BlockPointer>(source.bytes, at);
+                        auto count = blockPointer.count;
                         if (!count) break;
                         const auto& child = structure(field.type.ref, field.name);
                         if (child.size > size || count > size / child.size) fail("block extent overflow");
-                        auto value = read<uint32_t>(source.bytes, at + 4);
-                        auto block = address(source, value, size_t(count) * child.size, space);
-                        pointer(fromGuest, at + 4, size_t(count) * child.size, space);
+                        auto block = address(source, blockPointer.data.offset, size_t(count) * child.size, space);
+                        pointer(fromGuest, at + offsetof(BlockPointer, data), size_t(count) * child.size, space);
                         checkSchema(child);
                         if (!needsProcessing(schema, child)) break;
                         for (uint32_t i = 0; i < count; ++i)
@@ -320,25 +320,25 @@ namespace Engine::Map::Spark {
                         break;
                     }
                     case Type::DataPointer: {
-                        auto length = read<int32_t>(source.bytes, at);
+                        auto dataPointer = read<DataPointer>(source.bytes, at);
+                        auto length = dataPointer.size;
                         if (length < 0) fail("negative DataPointer size");
                         if (!length) break;
-                        uint32_t ptr = read<uint32_t>(source.bytes, at + 12);
-                        if (!ptr) {
+                        if (!dataPointer.data.offset) {
                             if (fromGuest) relocateGuestExternalData(field);
                             else relocateHostExternalData();
                             break;
                         }
                         // The word at +4 is padding, not an external-cache pointer.
                         if (!field.external) {
-                            pointer(fromGuest, at + 12, static_cast<size_t>(length), space);
+                            pointer(fromGuest, at + offsetof(DataPointer, data), static_cast<size_t>(length), space);
                         }
                         break;
                     }
                     case Type::TagReference: {
                         auto ref = read<TagReference>(source.bytes, at);
                         if (ref.path.offset)
-                            patch(fromGuest, at + 4, space, {Section::Names, intern(source.name(ref.path.offset))});
+                            patch(fromGuest, at + offsetof(TagReference, path), space, {Section::Names, intern(source.name(ref.path.offset))});
                         // Host handles are not remapped. Compiled maps can retain
                         // editor-only references whose targets are absent from the table.
                         if (!fromGuest || ref.tagHandle == nullHandle) break;
@@ -348,7 +348,7 @@ namespace Engine::Map::Spark {
                             ref.groupID != target.grandparentGroupID) fail("tag-reference group mismatch");
                         if (fromGuest) {
                             auto handle = resolve(index);
-                            patch(true, at + 12, space, {Section::Literal, handle});
+                            patch(true, at + offsetof(TagReference, tagHandle), space, {Section::Literal, handle});
                         }
                         break;
                     }
