@@ -604,11 +604,11 @@ namespace Engine::Map::Spark {
             if (warnings) warnings->push_back(warning);
             else std::clog << "injectTags warning: " << warning << '\n';
         };
-        for (auto group : injector.uncertifiedGroups) {
-            warn("Tag type [" + Strings::fourccToString(group) +
-                "] is not certified complete. Relocated host or imported tags of this type may contain "
-                "unmapped pointers or references, causing corruption or load failures.");
-        }
+        // for (auto group : injector.uncertifiedGroups) {
+        //     warn("Tag type [" + Strings::fourccToString(group) +
+        //         "] is not certified complete. Relocated host or imported tags of this type may contain "
+        //         "unmapped pointers or references, causing corruption or load failures.");
+        // }
         if (injector.preservedHostExternalData) {
             warn(
                 "Host external DataPointer descriptors were preserved unchanged. "

@@ -243,7 +243,7 @@ namespace Spark::Overlay {
         gameWindow = DX11Hook::findMainWindow();
         DX11Hook::hook(gameWindow);
         WndProcHook::hook(gameWindow);
-        ESP::DX11::init();
+        // ESP::DX11::init(); // Lazy initialized now.
     }
 
     void free() {

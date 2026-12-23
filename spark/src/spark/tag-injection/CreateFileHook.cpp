@@ -15,6 +15,14 @@
 #include <stdexcept>
 #include <vector>
 
+#define DEBUG_TAG_INJECTION
+
+#ifdef DEBUG_TAG_INJECTION
+    #define LOG(msg) std::cout << "[TagInjection] " << msg << '\n';
+#else
+    #define LOG(msg)
+#endif
+
 namespace Spark::TagInjection {
     namespace {
         using CreateFile = HANDLE(*)(LPCSTR, uint32_t);
@@ -45,7 +53,7 @@ namespace Spark::TagInjection {
         std::atomic<bool> installed = false;
 
         void report(const std::string& error) {
-            std::cout << "[TagInjection] " << error << '\n';
+            LOG(error);
             {
                 std::lock_guard lock(notificationMutex);
                 if (!notifications.insert(error).second) return;
@@ -64,7 +72,7 @@ namespace Spark::TagInjection {
         HANDLE detourCreateFile(LPCSTR filePath, uint32_t flags) {
             UnloadLock unload;
 
-            std::cout << "[TagInjection] Attempting to open file: " << (filePath ? filePath : "<null>") << '\n';
+            // LOG("Attempting to open file: " << (filePath ? filePath : "<null>"));
             
             struct ActiveCall {
                 ActiveCall() { ++activeCreates; }
@@ -82,11 +90,11 @@ namespace Spark::TagInjection {
                 if (filePath && service) {
                     if (auto prepared = service->prepare(filePath, flags)) {
                         for (const auto& warning : prepared->warnings)
-                            std::cout << "[TagInjection] " << warning << '\n';
+                            LOG(warning);
                         const auto path = prepared->path.string();
                         auto handle = original(path.c_str(), flags);
                         if (handle) {
-                            std::cout << "[TagInjection] " << filePath << " -> " << path << '\n';
+                            LOG(filePath << " -> " << path);
                             return handle;
                         }
                         throw std::runtime_error("Cannot open injected cache " + path +
@@ -214,16 +222,16 @@ namespace Spark::TagInjection {
             if (!target) continue;
             auto status = MH_DisableHook(target);
             if (status != MH_OK && status != MH_ERROR_DISABLED && status != MH_ERROR_NOT_CREATED)
-                std::cerr << "[TagInjection] Disable observer: " << MH_StatusToString(status) << '\n';
+                LOG("Disable observer: " << MH_StatusToString(status));
         }
         try { detach(); }
-        catch (const std::exception& e) { std::cerr << "[TagInjection] " << e.what() << '\n'; }
+        catch (const std::exception& e) { LOG(e.what()); }
         waitForSafeUnload();
         for (auto target : {loadTarget, freeTarget}) {
             if (!target) continue;
             auto status = MH_RemoveHook(target);
             if (status != MH_OK && status != MH_ERROR_NOT_CREATED)
-                std::cerr << "[TagInjection] Remove observer: " << MH_StatusToString(status) << '\n';
+                LOG("Remove observer: " << MH_StatusToString(status));
         }
         loadTarget = freeTarget = nullptr;
         injection.reset();
