@@ -2,6 +2,7 @@
 #include "engine/tags/tag_group_id.hpp"
 #include "structure_bsp.hpp"
 #include "utils/FourCC.hpp"
+#include "memory/Memory.hpp"
 
 namespace Engine::Map {
 
@@ -73,7 +74,7 @@ namespace Engine::Map {
         size_t count = getTagCount();
         for (size_t i = 0; i < count; i++) {
             Tag* tag = getTag(i);
-            if (!tag || tag->groupID != groupId) continue;
+            if (!tag || !Memory::isAllocatedFast(tag) || tag->groupID != groupId) continue;
             const char* tagPath = getTagPath(tag);
             if (strncmp(path, tagPath, 1024) == 0)
                 return tag;
