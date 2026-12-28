@@ -1087,6 +1087,12 @@ dealloc(newmem)
       <VariableType>8 Bytes</VariableType>
       <Address>halo1.dll+02E5F788</Address>
     </CheatEntry>
+    <CheatEntry>
+      <ID>155</ID>
+      <Description>"frags"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>000001B07BC88C18+2FC</Address>
+    </CheatEntry>
   </CheatEntries>
   <CheatCodes>
     <CodeEntry>
@@ -6384,6 +6390,31 @@ dealloc(newmem)
         <Byte>E6</Byte>
       </After>
     </CodeEntry>
+    <CodeEntry>
+      <Description>Change of call halo1.dll+B08ABC</Description>
+      <AddressString>halo1.dll+AD4F72</AddressString>
+      <Before>
+        <Byte>8B</Byte>
+        <Byte>4E</Byte>
+        <Byte>64</Byte>
+        <Byte>8B</Byte>
+        <Byte>D3</Byte>
+      </Before>
+      <Actual>
+        <Byte>E8</Byte>
+        <Byte>45</Byte>
+        <Byte>3B</Byte>
+        <Byte>03</Byte>
+        <Byte>00</Byte>
+      </Actual>
+      <After>
+        <Byte>84</Byte>
+        <Byte>C0</Byte>
+        <Byte>0F</Byte>
+        <Byte>84</Byte>
+        <Byte>ED</Byte>
+      </After>
+    </CodeEntry>
   </CheatCodes>
   <UserdefinedSymbols/>
   <Structures StructVersion="2">
@@ -9030,11 +9061,10 @@ dealloc(newmem)
         <Element Offset="4" Vartype="2 Bytes" Bytesize="2" OffsetHex="00000004" Description="shaderIndex" DisplayMethod="hexadecimal"/>
         <Element Offset="6" Vartype="Byte" Bytesize="1" RLECount="2" OffsetHex="00000006" DisplayMethod="hexadecimal"/>
         <Element Offset="8" Vartype="Float" Bytesize="4" RLECount="4" OffsetHex="00000008" DisplayMethod="unsigned integer"/>
-        <Element Offset="24" Vartype="4 Bytes" Bytesize="4" RLECount="2" OffsetHex="00000018" DisplayMethod="hexadecimal"/>
+        <Element Offset="24" Vartype="4 Bytes" Bytesize="4" OffsetHex="00000018" DisplayMethod="hexadecimal"/>
         <Element Offset="28" Vartype="Float" Bytesize="4" OffsetHex="0000001C" DisplayMethod="unsigned integer"/>
-        <Element Offset="32" Vartype="4 Bytes" Bytesize="4" OffsetHex="00000020" DisplayMethod="unsigned integer"/>
-        <Element Offset="32" Vartype="4 Bytes" Bytesize="4" OffsetHex="00000020" DisplayMethod="hexadecimal"/>
-        <Element Offset="36" Vartype="4 Bytes" Bytesize="4" RLECount="10" OffsetHex="00000024" DisplayMethod="unsigned integer"/>
+        <Element Offset="28" Vartype="4 Bytes" Bytesize="4" RLECount="2" OffsetHex="0000001C" DisplayMethod="hexadecimal"/>
+        <Element Offset="32" Vartype="4 Bytes" Bytesize="4" RLECount="11" OffsetHex="00000020" DisplayMethod="unsigned integer"/>
         <Element Offset="76" Vartype="4 Bytes" Bytesize="4" RLECount="2" OffsetHex="0000004C" DisplayMethod="hexadecimal"/>
         <Element Offset="84" Vartype="4 Bytes" Bytesize="4" RLECount="2" OffsetHex="00000054" DisplayMethod="unsigned integer"/>
         <Element Offset="92" Vartype="4 Bytes" Bytesize="4" OffsetHex="0000005C" DisplayMethod="hexadecimal"/>
@@ -9730,6 +9760,12 @@ return result ~= nil
     <DisassemblerComment>
       <Address>"halo1.dll"+AD17F6</Address>
       <Comment>write interactEntityHandle (= -1)
+</Comment>
+    </DisassemblerComment>
+    <DisassemblerComment>
+      <Address>"halo1.dll"+AD4F72</Address>
+      <Comment>This call seems to process a collision between a biped (RCX) and equipment (RDX).
+These haven't been confirmed to be restricted to biped/equipment as of 12/27/2026. 
 </Comment>
     </DisassemblerComment>
     <DisassemblerComment>

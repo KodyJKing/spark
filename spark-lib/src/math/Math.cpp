@@ -25,6 +25,12 @@ namespace Math {
         return dist( rng );
     }
 
+    float uniform( float min, float max ) {
+        static std::mt19937 rng( std::random_device{}() );
+        std::uniform_real_distribution<float> dist( min, max );
+        return dist( rng );
+    }
+
     float convertFov(float fov, float currentDimension, float targetDimension) {
         // Convert FOV from one dimension to another (e.g. vertical to horizontal).
         // Uses the formula: tan(fov_target / 2) = (targetDim / currentDim) * tan(fov_current / 2)

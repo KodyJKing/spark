@@ -24,5 +24,11 @@ namespace Engine {
         function(entityHandle);
     }
 
+    void killEntity(uint32_t entityHandle) {
+        auto halo1 = Engine::dllBase();
+        using Function = void(__fastcall*)(uint32_t);
+        auto function = reinterpret_cast<Function>(halo1 + 0xB367C4);
+        function(entityHandle);
+    }
+
 }
- 
