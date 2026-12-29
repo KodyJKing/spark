@@ -2,6 +2,7 @@
 #include "entity_list.hpp"
 
 #include "memory/Memory.hpp"
+#include "types.hpp"
 
 namespace Engine {
 
@@ -14,6 +15,14 @@ namespace Engine {
     bool Entity::fromResourcePath( const char* str ) {
         auto resourcePath = getTagResourcePath();
         return resourcePath && strncmp( resourcePath, str, 1024 ) == 0;
+    }
+    bool Entity::resourcePathContains(const char* str) {
+        auto resourcePath = getTagResourcePath();
+        return resourcePath && strstr(resourcePath, str) != nullptr;
+    }
+    bool Entity::resourcePathStartsWith(const char* str) {
+        auto resourcePath = getTagResourcePath();
+        return resourcePath && strncmp(resourcePath, str, strlen(str)) == 0;
     }
 
     std::vector<QuatTransform> Entity::copyBoneTransforms() {
@@ -56,25 +65,7 @@ namespace Engine {
         // Todo: Create a type for anim.
         return Memory::safeRead<uint16_t>( (uintptr_t) anim + 0x2c ).value_or( 0 );
     }
-
-    // uint16_t Entity::boneCount() {
-    //     return bones.count();
-
-    //     // This is a good example of how to traverse animation tag data, so I'm keeping it around.
-    //     //
-    //     // auto animSetTag = Engine::getTag(animSetTagID);
-    //     // if ( !animSetTag ) return 0;
-    //     // void* animSetData = animSetTag->getData();
-    //     // if ( !animSetData ) return 0;
-    //     // uint32_t animArrayAddress = Memory::safeRead<uint32_t>( (uintptr_t) animSetData + 0x78 ).value_or( 0 );
-    //     // uintptr_t animArray = Engine::translateMapAddress( animArrayAddress );
-    //     // if ( !animArray ) return 0;
-    //     // int animIndex = 0;
-    //     // size_t sizeOfAnimation = 0xb4;
-    //     // uintptr_t anim = animArray + animIndex * sizeOfAnimation;
-    //     // return Engine::boneCount( (void*) anim );
-    // }
-
+    
     bool entityValid( Entity* entity ) {
         return entity && entity->tagID != NULL_HANDLE;
     }
