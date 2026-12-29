@@ -1,9 +1,11 @@
 #include "SparkCoreMod.hpp"
 #include "ModelBufferDetour.hpp"
 #include "engine/halo1.hpp"
+#include "engine/save_file.hpp"
 #include "engine/map/model.hpp"
 #include "engine/map/spark/spark_buffers.hpp"
 #include "spark/hook/Hooks.hpp"
+#include "spark/persistence/Persistence.hpp"
 #include <stack>
 
 static bool loadingSparkOwnedBitmap = false;
@@ -43,6 +45,19 @@ void SparkCoreMod::init() {
         bool renderingSparkOwnedModel = Engine::Map::Spark::isSparkOwnedPart((Engine::Map::Part*) partBase);
         // bool renderingSparkOwnedModel = true;
         Mod::SparkCore::drawModelPart(indices, param_2, remainingPrimitivesToDraw, vertices, renderingSparkOwnedModel);
+    }, nullptr);
+
+    Spark::LoadGame::addHandler(modId_, +[](void*, auto next, char param_1) {
+        auto result = next(param_1);
+        auto saveId = Engine::getSaveGameID();
+        Spark::Persistence::load(saveId.c_str());
+        return result;
+    }, nullptr);
+
+    Spark::SaveGame::addHandler(modId_, +[](void*, auto next) {
+        auto saveId = Engine::getSaveGameID();
+        Spark::Persistence::save(saveId.c_str());
+        return next();
     }, nullptr);
 
 }

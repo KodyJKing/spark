@@ -14,6 +14,7 @@
 #include "spark/RenderBuses.hpp"
 #include "engine/halo1.hpp"
 #include "spark/SparkHost.hpp"
+#include "ui/dissect/DissectTag.hpp"
 
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -182,6 +183,8 @@ namespace Spark::Overlay {
         if ( paused )
             mainModWindow();
 
+        SparkLib::UI::DissectTag::renderInstructionAccessWindows(paused);
+
         ImGui::EndFrame();
     }
 
@@ -240,7 +243,7 @@ namespace Spark::Overlay {
         gameWindow = DX11Hook::findMainWindow();
         DX11Hook::hook(gameWindow);
         WndProcHook::hook(gameWindow);
-        ESP::DX11::init();
+        // ESP::DX11::init(); // Lazy initialized now.
     }
 
     void free() {

@@ -347,6 +347,8 @@ static void RenderImGui_DX11(IDXGISwapChain* pSwapChain) {
         Spark::Overlay::render();
 
         ImGui::Render( );
+        if (!g_pd3dRenderTarget)
+            return;
         g_pd3dDeviceContext->OMSetRenderTargets(1, &g_pd3dRenderTarget, NULL);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData( ));
     }

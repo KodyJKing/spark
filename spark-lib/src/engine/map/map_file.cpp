@@ -1,4 +1,8 @@
 #include "map_file.hpp"
+#include "engine/tags/tag_group_id.hpp"
+#include "structure_bsp.hpp"
+#include "utils/FourCC.hpp"
+#include "memory/Memory.hpp"
 
 namespace Engine::Map {
 
@@ -26,9 +30,21 @@ namespace Engine::Map {
         return (char*) fromRelative(t->path);
     }
 
-    void* MapFile::getTagData(Tag* t) {
+    void* MapFile::getTagDataNaive(Tag* t) {
         if (!t) return nullptr;
         return fromRelative(t->data);
+    }
+
+    void* MapFile::getTagData(Tag* t) {
+        if (!t) return nullptr;
+        if (!t->data.offset && t->groupID == GroupId_BSP) {
+            StructureBspReference* ref = getStructureBspReference(this, t);
+            if (!ref) return nullptr;
+            char* header = (char*)fromRelative(ref->structureBspHeader);
+            return header + sizeof(StructureBspHeader);
+        } else {
+            return fromRelative(t->data);
+        }
     }
 
     uint32_t MapFile::getVertexDataSize() {
@@ -37,10 +53,18 @@ namespace Engine::Map {
     }
 
     size_t MapFile::guessTagDataSize(uint32_t tagHandle) {
-        uint32_t nextTagHandle = tagHandle + 1;
         Tag* currentTag = getTag(tagHandle);
+        if (!currentTag) return 0;
+        
+        if (currentTag->groupID == GroupId_BSP) {
+            StructureBspReference* ref = getStructureBspReference(this, currentTag);
+            if (!ref) return 0;
+            return ref->size;
+        }
+        
+        uint32_t nextTagHandle = tagHandle + 1;
         Tag* nextTag = getTag(nextTagHandle);
-        if (!currentTag || !nextTag) return 0;
+        if (!nextTag) return 0;
         void* currentData = getTagData(currentTag);
         void* nextData = getTagData(nextTag);
         return (uintptr_t)nextData - (uintptr_t)currentData;
@@ -50,12 +74,18 @@ namespace Engine::Map {
         size_t count = getTagCount();
         for (size_t i = 0; i < count; i++) {
             Tag* tag = getTag(i);
-            if (!tag || tag->groupID != groupId) continue;
+            if (!tag || !Memory::isAllocatedFast(tag) || tag->groupID != groupId) continue;
             const char* tagPath = getTagPath(tag);
             if (strncmp(path, tagPath, 1024) == 0)
                 return tag;
         }
         return nullptr;
+    }
+
+    Tag* findTag(const char* groupId, const char* path) {
+        RuntimeMapFile map;
+        uint32_t groupIdInt = FOUR_CC_STR(groupId);
+        return map.findTag(groupIdInt, path);
     }
 
 }

@@ -13,6 +13,7 @@ function sparkLib()
     }
 
     includedirs { libRoot .. "/src" }
+    links { "bcrypt", "ole32" }
 
     -- Shared precompiled header; engine and memory headers expect its contents.
     pchheader "pch.h"
@@ -23,6 +24,9 @@ function sparkLib()
         "VERSION_US",
         "NO_SEGMENTED_MEMORY",
     }
+
+    -- Future me, please fix your dll import/export macros.
+    linkoptions { "/IGNORE:4217" }
 end
 
 project "spark-lib"

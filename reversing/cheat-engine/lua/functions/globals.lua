@@ -50,3 +50,7 @@ end
 function maybe(probability)
     return math.random() < probability
 end
+
+function endsWith(str, ending)
+    return ending == "" or str:sub(-#ending) == ending
+end

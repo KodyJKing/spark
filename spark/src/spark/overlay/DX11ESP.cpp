@@ -76,8 +76,12 @@ namespace Spark::Overlay::ESP::DX11 {
     static UINT   s_vertexCount = 0;
     static float  s_depthBias   = 0.0f;
 
+    static bool s_initialized = false;
+
     void init() {
         #ifdef _DEBUG
+        if (s_initialized) return;
+
         LOG("Initializing DX11 ESP");
         ID3D11DeviceContext* context = Engine::getD3D11Context();
         LOG("Got D3D11 context " << (void*) context);
@@ -170,12 +174,14 @@ namespace Spark::Overlay::ESP::DX11 {
         device->CreateBuffer(&cbDesc, nullptr, &s_constantBuffer);
 
         device->Release();
+        s_initialized = true;
         #endif
     }
 
     void free() {
         #ifdef _DEBUG
         auto safeRelease = [](auto*& p) { if (p) { p->Release(); p = nullptr; } };
+        s_initialized = false;
         safeRelease(s_depthState);
         safeRelease(s_rasterizerState);
         safeRelease(s_blendState);
@@ -209,6 +215,8 @@ namespace Spark::Overlay::ESP::DX11 {
     }
 
     void begin() {
+        if (!s_initialized) init();
+        
         #ifdef _DEBUG
         if (!s_vertexBuffer) return;
 

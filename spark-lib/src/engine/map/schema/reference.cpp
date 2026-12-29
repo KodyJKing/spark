@@ -6,7 +6,9 @@
 #include "utils/Strings.hpp"
 #include "memory/Memory.hpp"
 
-// #define DEBUG_REFERENCE
+#include "engine/map/schema/schema_file.hpp"
+
+#define DEBUG_REFERENCE
 
 #ifdef DEBUG_REFERENCE
 #include <iostream>
@@ -155,6 +157,14 @@ namespace Engine::Map {
                 std::string description = structureName + " Block at offset 0x" + Strings::toHex(offset);
                 return description;
             }
+            case Type::DataPointer: {
+                DataPointer* dataPtr = (DataPointer*)address;
+                if (dataPtr->size <= 0) return "[Null DataPointer]";
+                void* data = context->mapFile->getDataPointer(*dataPtr);
+                int64_t offset = (char*)data - (char*)parent.address;
+                std::string description = "DataPointer of size " + std::to_string(dataPtr->size) + " at offset 0x" + Strings::toHex(offset);
+                return description;
+            }
             case Type::TagString: {
                 return std::string((char*)address, 32);
             }
@@ -268,6 +278,19 @@ namespace Engine::Map {
         return &context->schema->structures[node->type.ref];
     }
 
+    void *FieldRef::derefDataPointer() {
+        if (!valid()) {
+            LOG("FieldRef is not valid");
+            return nullptr;
+        }
+        if (node->type.type != Type::DataPointer) {
+            LOG("FieldRef is not a data pointer");
+            return nullptr;
+        }
+        DataPointer* dataPointer = (DataPointer*)address;
+        return context->mapFile->fromRelative(dataPointer->data);
+    }
+
     void FieldRef::deleteField() {
         if (!valid()) {
             LOG("FieldRef is not valid");
@@ -325,6 +348,24 @@ namespace Engine::Map {
         void* elementAddress = (char*)blockBase + index * structNode->size;
 
         return StructureRef{context, structNode, elementAddress};
+    }
+
+    size_t FieldRef::getBlockElementCount() {
+        if (!valid()) {
+            LOG("FieldRef is not valid");
+            return 0;
+        }
+        if (node->type.type != Type::BlockPointer) {
+            LOG("FieldRef is not a block pointer");
+            return 0;
+        }
+        BlockPointer* blockPointer = (BlockPointer*)address;
+        StructureNode* structNode = getReferencedType();
+        if (!structNode) {
+            LOG("Block pointer type not found");
+            return 0;
+        }
+        return blockPointer->count;
     }
 
     StructureRef FieldRef::getStructure() {
@@ -386,4 +427,59 @@ namespace Engine::Map {
         return node->type.type == type;
     }
 
+    StructureRef getTagStructure(Context* context, Tag *tag) {
+        if (!context) {
+            LOG("Context is null");
+            return StructureRef{nullptr};
+        }
+        if (!tag) {
+            LOG("Tag is null");
+            return StructureRef{nullptr};
+        }
+        
+        void* data = context->mapFile->getTagData(tag);
+        if (!data) {
+            LOG("Tag data is null");
+            return StructureRef{nullptr};
+        }
+
+        StructureNode* node = context->schema->structureForGroupId(tag->groupID);
+
+        return {context, node, data};
+    }
+
+    StructureRef getTagStructure(Context* context, uint32_t groupId, const char* path) {
+        if (!context) {
+            LOG("Context is null");
+            return StructureRef{nullptr};
+        }
+        
+        Tag* tag = context->mapFile->findTag(groupId, path);
+        if (!tag) {
+            LOG("Tag not found.");
+            return StructureRef{nullptr};
+        }
+
+        return getTagStructure(context, tag);
+    }
+
+    Context* getDefaultContext() {
+        static RuntimeMapFile map;
+        static Schema* schema = getMainSchema();
+        static Context context = {&map, schema};
+        return &context;
+    }
+
+    StructureRef getTagStructure(Tag *tag) {
+        return getTagStructure(getDefaultContext(), tag);
+    }
+
+    StructureRef getTagStructure(uint32_t groupId, const char* path) {
+        return getTagStructure(getDefaultContext(), groupId, path);
+    }
+
+    StructureRef getTagStructure(const char *groupId, const char *path) {
+        uint32_t groupIdInt = FOUR_CC_STR(groupId);
+        return getTagStructure(groupIdInt, path);
+    }
 }

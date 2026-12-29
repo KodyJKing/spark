@@ -88,6 +88,8 @@ namespace Engine {
         Tag* tag();
         char* getTagResourcePath();
         bool fromResourcePath( const char* str );
+        bool resourcePathContains(const char *str);
+        bool resourcePathStartsWith(const char *str);
 
         uint16_t boneCount();
         QuatTransform* getBoneTransforms() { return bones.get( this, 0 ); }
